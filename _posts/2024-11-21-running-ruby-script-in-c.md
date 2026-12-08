@@ -10,7 +10,7 @@ tags:
 
 很多大型项目引入脚本语言来提高灵活性。例如当在 IDEA 中调试时进入断点后，IDE 允许我们写一段 Groovy 脚本来检查上下文；在 Nginx 中，编写 Lua 脚本来扩展功能；运行在浏览器中的 JavaScript 能对页面的功能进行增强。本篇文章我们来尝试一下在 C 中运行 Ruby 脚本。
 
-本片文章参考了 [The Definitive Guide to Ruby's C API](https://silverhammermba.github.io/emberb/)，原文的仓库在 Github [silverhammermba/emberb](https://github.com/silverhammermba/emberb) 可以找到。那篇文章很详细，想要了解有关 Ruby 的 C API 的内容，请阅读那篇文章，我在这篇文章中的关注点将放在 GCC 和 VSCode 的配置上。
+本篇文章参考了 [The Definitive Guide to Ruby's C API](https://silverhammermba.github.io/emberb/)，原文的仓库在 Github [silverhammermba/emberb](https://github.com/silverhammermba/emberb) 可以找到。那篇文章很详细，想要了解有关 Ruby 的 C API 的内容，请阅读那篇文章，我在这篇文章中的关注点将放在 GCC 和 VSCode 的配置上。
 
 Ruby 本身使用 C 语言编写，所以在 C 中调用 Ruby 的 API 是非常简单的，简单到只需要包含头文件 `ruby.h` 即可。但对程序员来说，往往最困难的就是配置开发环境，接下来请跟我一起来做这个实验。
 

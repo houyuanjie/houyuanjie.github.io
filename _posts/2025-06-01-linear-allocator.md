@@ -97,7 +97,7 @@ int main(int argc, char* argv[])
 ```c
 void GameLoop_RenderFrame() {
 	// 每帧开始时，重置帧分配器
-	// 直接忽略上一帧时在分配中分配的所有内存，在这一桢从头开始使用，速度会非常快
+	// 直接忽略上一帧时在分配中分配的所有内存，在这一帧从头开始使用，速度会非常快
 	LinearAllocator_Reset(Get_LinearAllocatorContext());
 
 	UpdateGameObjects(...); // 更新游戏逻辑(对象状态等)

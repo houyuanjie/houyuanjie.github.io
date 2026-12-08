@@ -55,9 +55,9 @@ rake install
 |   |-- mruby-config.bat   # 配置工具
 |   \-- ...
 |-- include\
-|   |-- mruby.h            # 标头文件
-|   |-- mrbconf.h          # 配置信息标头
-|   \-- mruby\...          # 更多标头文件
+|   |-- mruby.h            # 头文件
+|   |-- mrbconf.h          # 配置信息头文件
+|   \-- mruby\...          # 更多头文件
 \-- lib\
     |-- libmruby.lib       # 库文件
     \-- ...
