@@ -1,10 +1,11 @@
 source 'https://rubygems.org'
 
-gem 'github-pages'
-gem 'jekyll'
-gem 'minimal-mistakes-jekyll'
+# gem 'github-pages'
+gem 'jekyll', '~> 4.4'
+gem 'minimal-mistakes-jekyll', '~> 4.28'
 
 gem 'csv'
+gem 'faraday-retry'
 gem 'mutex_m'
 gem 'ostruct'
 gem 'tzinfo-data'
