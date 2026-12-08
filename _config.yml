@@ -27,6 +27,15 @@ search: true
 markdown: kramdown
 mathjax: true
 theme: minimal-mistakes-jekyll
+sass:
+  style: compressed
+  quiet_deps: true
+  silence_deprecations:
+    - import
+    - global-builtin
+    - color-functions
+    - if-function
+    - slash-div
 
 # Outputting
 permalink: /:year/:month/:day/:title/
