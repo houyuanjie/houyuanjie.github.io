@@ -1,29 +1,24 @@
 <!-- start MathJax configuration -->
-<!-- See: https://docs.mathjax.org/en/latest/web/configuration.html -->
 <script>
-  MathJax = {
-    tex: {
-      inlineMath: [["$", "$"]],
-      displayMath: [
-        ["$$", "$$"],
-        ["\\[", "\\]"],
-      ],
-      packages: { "[+]": ["ams"] },
-      processEscapes: true,
-      processEnvironments: true,
-    },
-    svg: {
-      fontCache: "global",
-    },
-    options: {
-      skipHtmlTags: ["script", "noscript", "style", "textarea", "pre"],
-      renderActions: {
-        addMenu: [0, "", ""],
-      },
-    },
-    loader: {
-      load: ["[tex]/ams"],
-    },
+  window.MathJax = {
+    tex: { inlineMath: { "[+]": [["$", "$"]] } },
   };
 </script>
-<script defer src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-svg.js"></script>
+<script
+  src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"
+  defer
+></script>
+<!-- end MathJax configuration -->
+
+<!-- start Mermaid configuration -->
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@12/dist/mermaid.esm.min.mjs";
+
+  mermaid.initialize({ startOnLoad: false });
+
+  await mermaid.run({
+    querySelector: ".language-mermaid",
+    suppressErrors: true,
+  });
+</script>
+<!-- end Mermaid configuration -->
