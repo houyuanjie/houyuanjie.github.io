@@ -1,14 +1,16 @@
 ---
-title: "Ruby 中的扩展方法 2"
+title: "Ruby 中的扩展方法（二）：单例类"
 categories:
   - Ruby
 tags:
   - Syntax
+excerpt: "介绍 Ruby 单例类，以及通过 class << self 定义类方法的两种写法。"
+description: "Ruby 单例类与类方法"
 ---
 
-在之前的一篇文章 [Ruby 中的扩展方法](/2024/11/19/extension-method-in-ruby) 中，我们对比 Scala 扩展方法，介绍了一种在 Ruby 中给现有类添加新方法的方式，称为“打开类”，这篇文章将继续这个主题，并介绍 Ruby 中的单例类（Singleton Class）。
+在上一篇文章 [Ruby 中的扩展方法（一）](/2024/11/19/extension-method-in-ruby) 中，通过对比 Scala 扩展方法，介绍了一种在 Ruby 中给现有类添加新方法的方式，称为“打开类”。本文继续这个主题，介绍 Ruby 中的单例类（Singleton Class）。
 
-在 Ruby 中，类是方法的集合，同时 Ruby 是一门完全面向对象语言，一个类也是一个对象，当我们说“打开一个类，并在其中添加方法”时，实际上是在做“给集合中添加元素”这种操作。
+在 Ruby 中，类是方法的集合，同时 Ruby 是一门完全面向对象语言，一个类也是一个对象。当说“打开一个类，并在其中添加方法”时，实际上是在做“给集合中添加元素”这种操作。
 
 我们提到的打开类的语法：
 
@@ -37,7 +39,7 @@ Integer['is_odd?']  = { self % 2 != 0 }
 class Greeter; end
 ```
 
-以这个 `Greeter` 类为例，我们需要打开它的单例类（Singleton Class），然后在单例类中添加方法：
+以这个 `Greeter` 类为例，需要打开它的单例类（Singleton Class），然后在单例类中添加方法：
 
 ```ruby
 class Greeter
@@ -50,7 +52,7 @@ end
 Greeter.hello # Hello!
 ```
 
-我们定义的 `Greeter` 类在某种程度上可理解为是自己单例类的一个实例，它类似于：
+前面定义的 `Greeter` 类在某种程度上可理解为自身单例类的一个实例，它类似于：
 
 ```ruby
 # 不是有效的 Ruby 代码，仅供理解
@@ -69,4 +71,4 @@ Greeter = GreeterSingleton.new
 - `class << self`：适合在一个块中定义多个类方法，语法更紧凑。
 - `def self.hello`：适合只定义一个类方法，更直观，读起来更像普通方法定义。
 
-你可以根据自己的喜好和场景选择语法。
+可根据具体场景选择合适语法。

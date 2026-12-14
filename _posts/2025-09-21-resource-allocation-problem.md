@@ -6,6 +6,8 @@ categories:
 tags:
   - Resource Allocation Problem
   - Mixed-Integer Linear Programming
+excerpt: "使用 Julia 的 JuMP 包对资源分配问题进行建模与求解。"
+description: "JuMP 资源分配问题建模"
 ---
 
 # 资源分配问题（Resource Allocation Problem，RAP）
@@ -53,17 +55,17 @@ R = ["Carlos", "Joe", "Monika"]
 # 定义工作集合（岗位类型）
 J = ["Tester", "JavaDeveloper", "Architect"]
 
-# 定义匹配分数字典，键为(资源, 工作)元组，值为匹配分数
+# 定义匹配分数字典，键为（资源，工作）元组，值为匹配分数
 # 这个分数可以理解为每个人员在特定岗位上的胜任程度或效率
 ms = Dict(
   ("Carlos", "Tester") => 53,        # Carlos 在测试岗位表现较好
-  ("Carlos", "JavaDeveloper") => 27, # Carlos 在Java开发方面相对较弱
+  ("Carlos", "JavaDeveloper") => 27, # Carlos 在 Java 开发方面相对较弱
   ("Carlos", "Architect") => 13,     # Carlos 在架构设计方面最弱
   ("Joe", "Tester") => 80,           # Joe 在测试方面表现优秀
-  ("Joe", "JavaDeveloper") => 47,    # Joe 在Java开发方面中等
+  ("Joe", "JavaDeveloper") => 47,    # Joe 在 Java 开发方面中等
   ("Joe", "Architect") => 67,        # Joe 在架构设计方面表现良好
   ("Monika", "Tester") => 53,        # Monika 在测试方面表现较好
-  ("Monika", "JavaDeveloper") => 73, # Monika 在Java开发方面表现优秀
+  ("Monika", "JavaDeveloper") => 73, # Monika 在 Java 开发方面表现优秀
   ("Monika", "Architect") => 47,     # Monika 在架构设计方面中等
 )
 ```
@@ -72,7 +74,7 @@ ms = Dict(
 
 ### 创建模型
 
-使用 Cbc 求解器创建一个新的优化模型。Cbc 是一个开源的混合整数规划求解器，适合解决这类资源分配问题：
+使用 Cbc 求解器创建一个新的优化模型。Cbc（Coin-or branch and cut）是一个开源的混合整数规划求解器，适合解决这类资源分配问题：
 
 ```julia
 m = Model(Cbc.Optimizer)
@@ -88,7 +90,7 @@ m = Model(Cbc.Optimizer)
 
 定义变量后，JuMP 会创建一个 DenseAxisArray 数据结构来管理这些变量：
 
-```
+```text
 2-dimensional DenseAxisArray{VariableRef,2,...} with index sets:
     Dimension 1, ["Carlos", "Joe", "Monika"]
     Dimension 2, ["Tester", "JavaDeveloper", "Architect"]
@@ -108,7 +110,7 @@ And data, a 3×3 Matrix{VariableRef}:
 
 约束定义后，JuMP 会显示约束的数学形式：
 
-```
+```text
 1-dimensional DenseAxisArray{ConstraintRef{Model, MathOptInterface.ConstraintIndex{MathOptInterface.ScalarAffineFunction{Float64}, MathOptInterface.EqualTo{Float64}}, ScalarShape},1,...} with index sets:
     Dimension 1, ["Tester", "JavaDeveloper", "Architect"]
 And data, a 3-element Vector{ConstraintRef{Model, MathOptInterface.ConstraintIndex{MathOptInterface.ScalarAffineFunction{Float64}, MathOptInterface.EqualTo{Float64}}, ScalarShape}}:
@@ -127,7 +129,7 @@ And data, a 3-element Vector{ConstraintRef{Model, MathOptInterface.ConstraintInd
 
 资源约束的定义同样会生成相应的数学表达式：
 
-```
+```text
 1-dimensional DenseAxisArray{ConstraintRef{Model, MathOptInterface.ConstraintIndex{MathOptInterface.ScalarAffineFunction{Float64}, MathOptInterface.LessThan{Float64}}, ScalarShape},1,...} with index sets:
     Dimension 1, ["Carlos", "Joe", "Monika"]
 And data, a 3-element Vector{ConstraintRef{Model, MathOptInterface.ConstraintIndex{MathOptInterface.ScalarAffineFunction{Float64}, MathOptInterface.LessThan{Float64}}, ScalarShape}}:
@@ -146,7 +148,7 @@ And data, a 3-element Vector{ConstraintRef{Model, MathOptInterface.ConstraintInd
 
 目标函数设置后，JuMP 会显示其数学表达式：
 
-```
+```text
 53 assign[Carlos,Tester] + 27 assign[Carlos,JavaDeveloper] + 13 assign[Carlos,Architect] + 80 assign[Joe,Tester] + 47 assign[Joe,JavaDeveloper] + 67 assign[Joe,Architect] + 53 assign[Monika,Tester] + 73 assign[Monika,JavaDeveloper] + 47 assign[Monika,Architect]
 ```
 
@@ -174,7 +176,7 @@ result = value(x)
 
 求解完成后，我们可以查看最优的分配方案：
 
-```
+```text
 2-dimensional DenseAxisArray{Float64,2,...} with index sets:
     Dimension 1, ["Carlos", "Joe", "Monika"]
     Dimension 2, ["Tester", "JavaDeveloper", "Architect"]
@@ -192,71 +194,23 @@ And data, a 3×3 Matrix{Float64}:
 - **Joe** 被分配到 **Architect** 岗位（匹配分数：67）
 - **Monika** 被分配到 **JavaDeveloper** 岗位（匹配分数：73）
 
-总的匹配分数为：53 + 67 + 73 = 193
+总的匹配分数为 $53 + 67 + 73 = 193$。
 
 这个分配方案充分利用了每个人的优势：
 
-- Carlos 在测试方面表现最好（53 分），虽然 Joe 在测试方面得分更高（80 分），但将 Joe 分配到架构岗位能获得更高的整体效益
-- Joe 在架构设计方面表现良好（67 分），这是他的第二优势领域
-- Monika 在 Java 开发方面表现优秀（73 分），这是她的最强项
+- Carlos 在测试方面表现最好（53 分），虽然 Joe 在测试方面得分更高（80 分），但将 Joe 分配到架构岗位能获得更高的整体效益。
+- Joe 在架构设计方面表现良好（67 分），这是他的第二优势领域。
+- Monika 在 Java 开发方面表现优秀（73 分），这是她的最强项。
 
 这个结果展示了优化方法的价值：通过系统性的数学建模，我们能够找到比直觉分配更优的解决方案。
 
-## 完整代码示例
+## 完整代码
 
-以下是完整的 Julia 代码，读者可以复制到自己的环境中运行和实验：
-
-```julia
-import Pkg
-Pkg.activate(".")
-using JuMP, Cbc
-
-# 定义资源和工作集合
-R = ["Carlos", "Joe", "Monika"]
-J = ["Tester", "JavaDeveloper", "Architect"]
-
-# 定义匹配分数
-ms = Dict(
-  ("Carlos", "Tester") => 53,
-  ("Carlos", "JavaDeveloper") => 27,
-  ("Carlos", "Architect") => 13,
-  ("Joe", "Tester") => 80,
-  ("Joe", "JavaDeveloper") => 47,
-  ("Joe", "Architect") => 67,
-  ("Monika", "Tester") => 53,
-  ("Monika", "JavaDeveloper") => 73,
-  ("Monika", "Architect") => 47,
-)
-
-# 创建优化模型
-m = Model(Cbc.Optimizer)
-
-# 定义决策变量
-@variable(m, x[r in R, j in J], Bin, base_name = "assign")
-
-# 添加工作约束：每个工作必须有一个资源承担
-@constraint(m, job[j in J], sum(x[r, j] for r in R) == 1)
-
-# 添加资源约束：每个资源最多只能分配到一个工作
-@constraint(m, resource[r in R], sum(x[r, j] for j in J) <= 1)
-
-# 设置目标函数：最大化总匹配分数
-@objective(m, Max, sum(ms[(r, j)] * x[r, j] for r in R, j in J))
-
-# 检查模型
-println("模型结构：")
-write(stdout, m, format = MOI.FileFormats.FORMAT_LP)
-
-# 求解并输出最优分配方案
-set_attribute(m, "logLevel", 0)
-optimize!(m)
-result = value(x)
-println("最优分配方案：", result)
-```
+完整代码已按步骤分散在以上各节，读者可按顺序合并运行，此处不再重复贴出。
 
 ## 总结
 
-通过 JuMP 包，我们成功地建模并求解了一个典型的资源分配问题。本文展示了如何使用数学规划方法解决这类组合优化问题：
+本文使用 JuMP 包建模并求解了一个典型的资源分配问题，展示了如何使用数学规划方法解决这类组合优化问题：
 
 1. **问题建模**：将实际问题转化为数学优化问题，定义决策变量、约束条件和目标函数
 2. **工具使用**：利用 Julia 的 JuMP 包和 Cbc 求解器进行建模和求解
@@ -270,4 +224,4 @@ println("最优分配方案：", result)
 - 考虑成本最小化而不是效益最大化
 - 多目标优化（同时考虑多个优化目标）
 
-数学规划方法为资源分配这类组合优化问题提供了系统性的解决方案，在实际的项目管理、生产调度、人力资源分配等领域具有重要的应用价值。读者可以使用本文提供的完整代码作为起点，进一步探索和实验不同的约束条件和目标函数，解决更复杂的实际问题。
+数学规划方法为资源分配这类组合优化问题提供了系统性的解决方案，在实际的项目管理、生产调度、人力资源分配等领域具有重要的应用价值。读者可以使用本文提供的代码作为起点，进一步探索和实验不同的约束条件和目标函数，解决更复杂的实际问题。

@@ -1,15 +1,17 @@
 ---
-title: "Ruby 内部初探"
+title: "从源码到字节码：Ruby 的执行流程"
 categories:
   - Ruby
 tags:
   - Prism
   - RubyVM
+excerpt: "借助 Prism 与 RubyVM::InstructionSequence 观察 Ruby 从源码到字节码的执行流程。"
+description: "Ruby 执行流程与字节码入门"
 ---
 
-Ruby 的执行流程与 JVM 类似，它会先将源码编译成字节码，再由 RubyVM 执行。我们利用 Ruby 的解析器 `Prism` 和 `RubyVM::InstructionSequence` 两个工具对 Ruby 的执行流程进行初探。
+Ruby 的执行流程与 Java 虚拟机（Java Virtual Machine，JVM）类似，它会先将源码编译成字节码，再由 RubyVM 执行。我们利用 Ruby 的解析器 `Prism` 和 `RubyVM::InstructionSequence` 两个工具观察 Ruby 的执行流程。
 
-Prism 是 Ruby 新实现的一个解析器，它将从 3.4 版本开始代替 parse.y 成为内部默认的解析器。在 Ruby 3.3.6 中，Prism 尚未成为默认解析器，需要显式 `require 'prism'` 才能使用。同时 Prism 也是一个可用的 Gem，在本篇中我们就用它来代替旧的 Ripper 工具来解析 Ruby 源码。
+Prism 是 Ruby 新实现的一个解析器，它将从 `3.4` 版本开始代替 `parse.y` 成为内部默认的解析器。在 Ruby `3.3.6` 中，Prism 尚未成为默认解析器，需要显式 `require 'prism'` 才能使用。同时 Prism 也是一个可用的 Gem，本篇使用它代替旧的 Ripper 工具解析 Ruby 源码。
 
 ```ruby
 require 'prism'
@@ -18,7 +20,7 @@ Prism.lex   # str -> tokens
 Prism.parse # str -> ast
 ```
 
-RubyVM::InstructionSequence 即 RubyVM 的指令序列，它提供了探索 RubyVM 内部工作原理的一些方法。
+`RubyVM::InstructionSequence` 即 RubyVM 的指令序列，它提供了探索 RubyVM 内部工作原理的方法。
 
 ```ruby
 RubyVM::InstructionSequence.compile # str -> inseq
@@ -26,7 +28,7 @@ inseq.eval   # -> obj
 inseq.disasm # -> str
 ```
 
-需要注意，在不同的版本中，解析、编译的结果可能会有不同，我使用的版本是 `3.3.6`。，可以使用 `ruby --version` 查看你的 Ruby 版本。
+需要注意，在不同的版本中，解析、编译的结果可能会有不同，本文使用的版本是 `3.3.6`。可以使用 `ruby --version` 查看你的 Ruby 版本。
 
 我们的实验代码如下：
 
@@ -47,9 +49,9 @@ pp RubyVM::InstructionSequence.compile(code).disasm
 eval code
 ```
 
-首先我们来看分词（lex），省略掉我们不关心的信息后，分词结果就像下面这样：
+首先看分词（lex）。省略不关心的信息后，分词结果如下：
 
-```ruby
+```text
   [[IDENTIFIER(1,0)-(1,1)("a"), 32],
    [EQUAL(1,2)-(1,3)("="), 1],
    [INTEGER(1,4)-(1,5)("1"), 2],
@@ -77,7 +79,7 @@ eval code
 
 解析（parse）后的语法树非常大，此处不再完整贴出，其结构大致如下：
 
-```ruby
+```text
 @ ProgramNode
   statements:
     @ StatementsNode
@@ -110,7 +112,7 @@ eval code
 
 它的表达式类似 `(:+ (:+ a b) 3)`，即 `a` 与 `b` 相加，结果再与 `3` 相加，在下面的字节码中，我们会看到编译后的指令序列，它的顺序与这个树是一致的。
 
-为了更清晰，下面标注了指令执行时的栈状态
+为了更清晰，下面标注了指令执行时的栈状态。
 
 ```text
 "== disasm: #<ISeq:<compiled>@<compiled>:1 (1,0)-(3,14)>\n";
@@ -149,6 +151,6 @@ eval code
 
 可以看到，Ruby 的字节码指令与 JVM 指令非常相似，因为它们都是基于栈的虚拟机，处理逻辑是一样的。
 
-与 Java 不同的是 Ruby 将解析和编译过程对用户透明，我们直接指定的是源文件，解析和编译的过程在 Ruby 执行的内部。
+与 Java 不同的是，Ruby 将解析和编译过程对用户透明：我们直接指定源文件，解析和编译过程发生在 Ruby 内部。
 
 Ruby 的优势在于简化的开发流程，我们无需关心编译过程，直接编写源代码即可。这种简化提高了开发效率，适合快速迭代和原型开发。

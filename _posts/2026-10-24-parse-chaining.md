@@ -6,6 +6,8 @@ categories:
 tags:
   - Programming Language
   - Compiler
+excerpt: "解析器通过 parseGet 与 parseCall 的互递归处理链式调用，并分析尾递归优化的边界。"
+description: "解析链式调用的递归设计"
 ---
 
 # 解析器如何处理链式调用：点号与括号的递归解析剖析
@@ -66,8 +68,8 @@ private def parseGetExpression(obj: Expr): Expr =
 sequenceDiagram
     autonumber
     participant PE as parsePrimaryExpression
-    participant Get1 as parseGetExpression<br/>(第1层)
-    participant Get2 as parseGetExpression<br/>(第2层)
+    participant Get1 as parseGetExpression<br/>（第1层）
+    participant Get2 as parseGetExpression<br/>（第2层）
     participant Call as parseCallExpression
 
     PE->>Get1: 检测到 '.', 传入 baseExpr (car)
@@ -104,7 +106,7 @@ sequenceDiagram
 
 这种递归设计直接对应了抽象语法树（AST）的层级结构。对于 `a.b.c()` 这样的代码，最终生成的语法树在逻辑上呈现为自底向上的包含关系：
 
-```
+```text
 CallExpr (arguments: [])
  └── GetExpr (property: "c")
       └── GetExpr (property: "b")
@@ -117,13 +119,13 @@ CallExpr (arguments: [])
 
 在处理极长的链式调用时，频繁的函数递归可能带来栈溢出隐患。为此，代码中通常会引入 `@tailrec` 注解。通过对编译后的字节码及反编译结果（如使用 JADX）的观察，可以明确该注解的实际优化边界。
 
-### 1. `@tailrec` 的作用范围
+### 4.1 `@tailrec` 的作用范围
 
 - **同函数尾递归（已被优化）**：当 `parseCallExpression` 在尾部调用自身（`parseCallExpression(call)`）时，编译器会将其转换为高效的 `while(true)` 循环加变量重赋值。
 
 - **跨函数互递归（未被优化）**：当 `parseCall` 结尾去调用 `parseGet` 时，由于属于两个不同的函数，Scala 的 `@tailrec` 无法进行跨函数的“互递归消除”，这部分仍保留为真正的函数调用。如需优化，可引入 Trampoline（蹦床）或 CPS（延续传递风格）转换，将互递归改写为显式栈上的循环。
 
-### 2. 对运行安全性的实际影响
+### 4.2 对运行安全性的实际影响
 
 在实际应用中，这种混合模式是安全的：
 

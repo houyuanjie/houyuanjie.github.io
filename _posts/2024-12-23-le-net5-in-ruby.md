@@ -5,17 +5,19 @@ categories:
   - Ruby
 tags:
   - Convolutional Neural Network
+excerpt: "使用 PyTorch 训练 LeNet-5，再将参数导入 Ruby 实现完成推理。"
+description: "Ruby 实现 LeNet-5 卷积神经网络"
 ---
 
-如何在 Ruby 中实现一个 LeNet-5 卷积神经网络（CNN）？文章将在 PyTorch 上使用 MNIST 数据集训练模型，再将训练好的参数导入到 Ruby 实现中。
+如何在 Ruby 中实现一个 LeNet-5 卷积神经网络（CNN）？本文先在 PyTorch 上使用 MNIST 数据集训练模型，再将训练好的参数导入 Ruby 实现中。
 
-完整代码请查看 [GitHub 仓库](https://github.com/houyuanjie/lenet5-in-ruby)
+完整代码请查看 [GitHub 仓库](https://github.com/houyuanjie/lenet5-in-ruby)。
 
 # 1. LeNet-5
 
 适用于 MNIST 数据集的 LeNet-5 是一种简单的 CNN 模型，它的结构示意如下：
 
-```
+```text
 网络结构                     # 数据维度
 input: Array[Matrix]        # (1, 28, 28)
   >> conv1                  # (6, 24, 24)
@@ -38,8 +40,8 @@ input: Array[Matrix]        # (1, 28, 28)
 output: Array               # (10)
 ```
 
-- 在 `conv1` 和 `conv2` 中，使用的卷积核大小为 5x5
-- 在 `pool1` 和 `pool2` 中，使用的池化核大小为 2x2
+- 在 `conv1` 和 `conv2` 中，使用的卷积核大小为 5 × 5。
+- 在 `pool1` 和 `pool2` 中，使用的池化核大小为 2 × 2。
 
 # 2. PyTorch 实现
 
@@ -81,7 +83,7 @@ class LeNet5(nn.Module):
 
 # 3. Ruby 顶层实现
 
-类比 PyTorch 代码，我们先在 Ruby 中设计出顶层实现 LeNet5 类
+类比 PyTorch 代码，下面设计 Ruby 顶层实现 `LeNet5` 类。
 
 ```ruby
 # 代码有删改，完整代码请访问 GitHub
@@ -129,7 +131,7 @@ end
 
 # 4. Ruby 底层实现
 
-在顶层的 LeNet5 类中使用了若干底层组件，接下来分别实现这些组件的代码，下面我就以 `ReLU`, `Conv2d` 以及 `Linear` 为例，看看它们如何实现：
+顶层 `LeNet5` 类使用了若干底层组件。下面以 `ReLU`、`Conv2d` 以及 `Linear` 为例，分别实现这些组件：
 
 ## 4.1 ReLU
 
@@ -166,7 +168,7 @@ end
 - `kernel_size` 表示池化核的大小
 - `stride` 表示移动池化核的步长
 
-输出数据的尺寸由这两个参数决定
+输出数据的尺寸由这两个参数决定。
 
 ```ruby
 output_height = (input_height - kernel_size) / stride + 1
@@ -348,7 +350,7 @@ with open(setup_rb_path, "w") as file:
     make_setup_rb(file)
 ```
 
-# 导入 Ruby
+# 6. 导入 Ruby
 
 生成 `model/setup.rb` 文件之后，我们就可以在 Ruby 中导入并开始使用了。
 

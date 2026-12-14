@@ -4,13 +4,16 @@ categories:
   - Linux
 tags:
   - GNU Stow
+excerpt: "使用 GNU Stow 将软件安装到独立目录，再通过软链接统一管理。"
+description: "使用 Stow 管理 Linux 软件包"
+# 我希望在这篇文章使用比较轻松、口语化的语言风格，使用“我”、“我们”等称呼是允许的。
 ---
 
 我一直有一个疑惑：当我 `make install` 之后，如何删掉这个包？
 
-随着我对 Linux 的了解逐渐加深，我有了一个构想：如果我能记录下 `make install` 时安装到 `/usr/local` 目录下的所有文件，我就能在不需要它们时将它们一起删掉
+随着我对 Linux 的了解加深，我有了一个构想：如果我能记录下 `make install` 时安装到 `/usr/local` 目录下的所有文件，我就能在不需要它们时一起删除。
 
-后来我了解到软链接，便想到了更好的办法：我可以在安装时设置将软件的 `--prefix` 到一个独立的目录，然后为这些文件创建到 `/usr/local` 目录的软链接。而且这似乎是一种非常符合 Unix 哲学的想法，这时我发现了 [GNU Stow](https://www.gnu.org/software/stow/)
+后来我了解到软链接，便有了更好的办法：我可以在安装时将软件的 `--prefix` 设置到一个独立目录，再为这些文件创建到 `/usr/local` 目录的软链接。这种做法符合 Unix 哲学，[GNU Stow](https://www.gnu.org/software/stow/) 正是为此设计的工具。
 
 # 1. 安装 Stow
 
@@ -65,9 +68,9 @@ GNU 软件使用帮助: <http://www.gnu.org/gethelp/>
 
 # 3. 示例
 
-以在 Linux 上编译安装 Nginx (1.27.4) 为例
+以在 Linux 上编译安装 Nginx `1.27.4` 为例。
 
-首先下载 Nginx 的源码包
+首先下载 Nginx 的源码包。
 
 ```sh
 mkdir -p ~/Downloads
@@ -78,14 +81,14 @@ curl -O https://nginx.org/download/nginx-1.27.4.tar.gz
 tar -xzvf nginx-1.27.4.tar.gz
 ```
 
-然后安装必要的依赖
+然后安装必要的依赖。
 
 ```sh
 sudo apt update && sudo apt upgrade
 sudo apt install build-essential libpcre3 libpcre3-dev zlib1g-dev libssl-dev
 ```
 
-接着进行配置和编译
+接着配置并编译。
 
 注意我们将安装目录设置为了 `/usr/local/stow/nginx-1.27.4`。
 
@@ -96,7 +99,7 @@ cd nginx-1.27.4
 make
 ```
 
-最后进行安装
+最后安装。
 
 ```sh
 sudo make install
@@ -112,7 +115,7 @@ tree nginx-1.27.4
 
 输出的目录结构如下：
 
-```
+```text
 nginx-1.27.4/
 ├── conf
 │   ├── fastcgi.conf
@@ -140,27 +143,29 @@ nginx-1.27.4/
 5 directories, 18 files
 ```
 
-可以看到，一个标准的 Nginx 包结构已经安装到了 `/usr/local/stow/nginx-1.27.4` 目录下
+可以看到，一个标准的 Nginx 包结构已经安装到了 `/usr/local/stow/nginx-1.27.4` 目录下。
 
-接下来就到了 Stow 起作用的时候了，非常简单，我们在 `/usr/local/stow` 目录下运行这条命令。
+接下来使用 Stow。我们在 `/usr/local/stow` 目录下运行以下命令。
 
 ```sh
 sudo stow nginx-1.27.4
 ```
 
-我们的 Nginx 已经准备好开始使用了：
+我们的 Nginx 已准备好，可以开始使用：
 
 ```sh
 which nginx
-# /usr/local/sbin/nginx
-
 nginx -v
-# nginx version: nginx/1.27.4
+```
+
+```text
+/usr/local/sbin/nginx
+nginx version: nginx/1.27.4
 ```
 
 > 提示：如果目标目录（如 `/usr/local`）中已有同名文件，`stow` 会报错并拒绝创建链接。此时可以使用 `--override` 强制覆盖，或使用 `--adopt` 将现有文件纳入 stow 管理。另外，不要对已由系统包管理器（如 `apt`）管理的文件使用 stow，以免产生冲突。
 
-启动 Nginx
+启动 Nginx。
 
 ```sh
 sudo nginx
@@ -204,16 +209,16 @@ curl localhost
 
 成功了！
 
-要删除 Nginx 包，只需要在 `/usr/local/stow` 目录下运行这条命令。
+要删除 Nginx 包，只需在 `/usr/local/stow` 目录下运行以下命令。
 
 ```sh
 sudo stow -D nginx-1.27.4
 ```
 
-它会自动删除之前为 Nginx 包创建的软链接，这时即可 `rm -rf`。
+它会删除之前为 Nginx 包创建的软链接，之后即可 `rm -rf`。
 
 ```sh
 sudo rm -rf nginx-1.27.4
 ```
 
-这样我们就实现了对软件包的彻底删除。
+这样即可彻底删除软件包。
