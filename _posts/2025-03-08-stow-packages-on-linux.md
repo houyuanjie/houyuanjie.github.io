@@ -118,21 +118,11 @@ tree nginx-1.27.4
 ```text
 nginx-1.27.4/
 ├── conf
-│   ├── fastcgi.conf
-│   ├── fastcgi.conf.default
-│   ├── fastcgi_params
-│   ├── fastcgi_params.default
-│   ├── koi-utf
-│   ├── koi-win
 │   ├── mime.types
 │   ├── mime.types.default
 │   ├── nginx.conf
 │   ├── nginx.conf.default
-│   ├── scgi_params
-│   ├── scgi_params.default
-│   ├── uwsgi_params
-│   ├── uwsgi_params.default
-│   └── win-utf
+│   ...
 ├── html
 │   ├── 50x.html
 │   └── index.html
@@ -149,9 +139,20 @@ nginx-1.27.4/
 
 ```sh
 sudo stow nginx-1.27.4
+# sudo stow --dir=/usr/local/stow --target=/usr/local --stow nginx-1.27.4
 ```
 
-我们的 Nginx 已准备好，可以开始使用：
+执行 `stow` 前后目录对照：
+
+```text
+            实际存放位置                            映射位置
+/usr/local/stow/nginx-1.27.4/                 --> /usr/local/
+/usr/local/stow/nginx-1.27.4/sbin/nginx       --> /usr/local/sbin/nginx
+/usr/local/stow/nginx-1.27.4/html/index.html  --> /usr/local/html/index.html
+/usr/local/stow/nginx-1.27.4/conf/...         --> /usr/local/conf/...
+```
+
+这样，我们的 Nginx 就已准备好，可以开始使用了：
 
 ```sh
 which nginx
@@ -176,33 +177,11 @@ curl localhost
 <!DOCTYPE html>
 <html>
   <head>
-    <title>Welcome to nginx!</title>
-    <style>
-      html {
-        color-scheme: light dark;
-      }
-      body {
-        width: 35em;
-        margin: 0 auto;
-        font-family: Tahoma, Verdana, Arial, sans-serif;
-      }
-    </style>
+    <!-- ... -->
   </head>
   <body>
     <h1>Welcome to nginx!</h1>
-    <p>
-      If you see this page, the nginx web server is successfully installed and
-      working. Further configuration is required.
-    </p>
-
-    <p>
-      For online documentation and support please refer to
-      <a href="http://nginx.org/">nginx.org</a>.<br />
-      Commercial support is available at
-      <a href="http://nginx.com/">nginx.com</a>.
-    </p>
-
-    <p><em>Thank you for using nginx.</em></p>
+    <!-- ... -->
   </body>
 </html>
 ```
@@ -213,6 +192,7 @@ curl localhost
 
 ```sh
 sudo stow -D nginx-1.27.4
+# sudo stow --dir=/usr/local/stow --target=/usr/local --delete nginx-1.27.4
 ```
 
 它会删除之前为 Nginx 包创建的软链接，之后即可 `rm -rf`。
