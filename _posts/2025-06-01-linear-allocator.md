@@ -4,15 +4,16 @@ categories:
   - C
 tags:
   - Memory Management
+last_modified_at: 2026-12-14
 ---
 
-线性分配器（Linear Allocator），也常被称为区域分配器（Arena Allocator）或顺序分配器（Sequential Allocator），是一种简单高效的内存管理策略。它特别适用于内存需求具有清晰生命周期边界的场景，即“分步创建，一同销毁”的线性任务。
+线性分配器（Linear Allocator，也称 Arena Allocator）只做两件事：分配时移动偏移量，销毁时整体释放。它适合生命周期一致、可以批量回收的内存。
 
-# 示例1：Web请求处理
+## 示例 1：Web 请求处理
 
-Web服务器对HTTP请求的处理通常遵循一系列线性步骤，例如：
+Web 服务器处理一个 HTTP 请求通常遵循一系列线性步骤：
 
-```
+```text
 接收请求 (Receive)
   => 解析请求 (Parse)
     => 权限验证 (Validate)
@@ -21,243 +22,171 @@ Web服务器对HTTP请求的处理通常遵循一系列线性步骤，例如：
           => 发送响应 (Send)
 ```
 
-示例代码如下：
+这些步骤依次依赖前一步的结果，过程中产生的行缓冲区、解析出的请求头与请求体、JSON 数据以及响应缓冲区都只在本次请求内有效。请求完成后，它们可以一起销毁，不需要单独释放。线性分配器正好匹配这种生命周期：请求开始时初始化，解析、验证和处理过程中需要的动态数据都从同一块内存顺序分配；请求结束时整体释放，既省去逐个跟踪对象，也减少了大量小块 `malloc/free`。每次分配只需移动偏移量，开销很低；代价是固定预分配可能提高峰值内存，容量需要按实际请求估算。
+
+示例代码如下。
 
 ```c
-int OnHttpRequest(char* request)
+// 伪代码：ParseRequest、ValidateRequest 等需按实际业务实现。
+int OnHttpRequest(const char* request, size_t length)
 {
-	// 创建并初始化一个线性内存分配器
-	LinearAllocatorContext _ctx; // 在当前栈上分配上下文
-	LinearAllocatorContext* ctx = &_ctx; // 使用指针
-	LinearAllocator_Initialize(ctx, 10 * 1024 * 1024); // 预分配10MB
+    LinearAllocatorContext ctx = {0};
+    if (LinearAllocator_Initialize(&ctx, 10 * 1024 * 1024) != 0)
+        return 500;
 
-	// “分步创建”：
+    Request req = {0};
+    Response res = {0};
+    if (ParseRequest(&ctx, request, length, &req) != 0 ||
+        ValidateRequest(&ctx, &req) != 0 ||
+        ProcessRequest(&ctx, &req, &res) != 0)
+    {
+        LinearAllocator_Free(&ctx);
+        return 400;
+    }
 
-	// 步骤1：解析请求
-	char* line_buffer;
-	char* header_buffer;
-	char* body_buffer;
-
-	LineParser_Parse(ctx, request, &line_buffer); 	// 所有子任务中的动态内存都从线性分配器 ctx 中获取
-	HeaderParser_Parse(ctx, request, &header_buffer); // 各种Parser都使用ctx来分配内部的动态数据（如子串、子节点等）
-	BodyParser_Parse(ctx, request, &body_buffer);
-
-	// 步骤2：验证请求
-	CheckURL(ctx, line_buffer); // 在验证函数中需要临时使用的内存，从 ctx 分配
-	CheckAuth(ctx, header_buffer);
-
-	// 步骤3：处理请求
-	JSON json_body;
-	JSON_Parse(ctx, body_buffer, &json_body); // 对JSON的处理过程中需要进行动态内存分配，使用ctx
-
-	int status_code;
-	JSON json_response;
-	Dispatch(ctx, &json_body, &status_code, &json_response); // 业务处理过程中需要进行动态内存分配，从ctx分配
-
-	// 步骤4：生成响应
-	char* response_header;
-	char* response_body;
-
-	MakeResponseHeader(ctx, status_code, &response_header); // MakeResponseHeader内部使用ctx分配
-	MakeResponseBody(ctx, &json_response, &response_body);  // MakeResponseBody内部使用ctx分配
-
-	// 步骤5：发送响应
-	ResolveAndSend(response_header, response_body);
-
-	// “一同销毁”：
-	// 请求处理完毕，释放线性分配器及其分配的所有内存
-	LinearAllocator_Free(ctx);
-	return 0;
+    SendResponse(&res); // 假设是同步发送
+    LinearAllocator_Free(&ctx);
+    return 0;
 }
+```
 
-int main(int argc, char* argv[])
+`ParseRequest` 等函数内部通过 `LinearAllocator_Alloc` 从 `ctx` 分配临时数据。示例为了突出生命周期，每次请求都初始化并释放；生产环境可以让每个工作线程持有一个分配器，请求开始时 `Reset` 复用。
+
+> 如果发送是异步的，必须等发送完成后再释放，否则队列会持有已释放的内存。
+
+## 示例 2：游戏引擎中生成帧
+
+游戏引擎以很高频率渲染画面（例如 30 fps、60 fps 或更高）。每一帧都要更新游戏对象状态、计算可见性、构建渲染队列，并处理光照、碰撞、粒子等效果。这些过程会产生大量只在当前帧有效的临时数据，例如可见性列表、渲染队列和粒子数据。
+
+帧渲染完成后，这些数据就可以整体丢弃，下一帧从头开始。因此线性分配器非常适合“帧级”内存管理：每帧开始时 `Reset`，把偏移量归零，然后复用同一块内存，不需要为每个临时对象单独释放。分配操作只是偏移量加法，在每帧高频分配的场景下开销很小。
+
+需要区分两类数据：游戏对象、组件等跨帧持久的数据应使用长生命周期分配器；只有帧内临时数据才放进帧分配器。否则下一帧 `Reset` 会把持久数据一并丢弃。
+
+```c
+// 伪代码：UpdateVisibility、BuildRenderQueue 等需按实际引擎实现。
+void RenderFrame(LinearAllocatorContext* arena)
 {
-	WebServer_Listen(8080, OnHttpRequest);
-	return 0;
+    if (LinearAllocator_Reset(arena) != 0)
+        return;
+
+    UpdateVisibility(arena);
+    BuildRenderQueue(arena);
+    SubmitRenderCommands(arena);
+}
+
+int main(void)
+{
+    LinearAllocatorContext arena = {0};
+    if (LinearAllocator_Initialize(&arena, 64 * 1024 * 1024) != 0)
+        return 1;
+
+    while (GameEngine_IsRunning())
+        RenderFrame(&arena);
+
+    LinearAllocator_Free(&arena);
+    return 0;
 }
 ```
 
-每一步都会依赖前面步骤产生的结果，在每一步中我们都使用同一个线性内存分配器来分配新的内存空间，当这次请求处理完成之后，我们通过直接释放这个分配器实现对内存空间的一同销毁。
+> 如果 GPU 异步读取这些数据，不能在下一帧直接 `Reset`，需要双缓冲或等待 fence。多线程渲染时，每个线程应使用独立的分配器。
 
-> 注意：示例中的 `LineParser_Parse`、`HeaderParser_Parse`、`JSON_Parse`、`Dispatch` 等函数为伪代码，实际使用时需根据自己的业务逻辑实现相应的解析和处理函数。
+## 参考实现
 
-在线性内存分配器内部，它会在初始化时直接请求系统（malloc）一大块内存空间用于分配，每次分配后不做垃圾回收，只是将指针向后移动，直到任务完成，再整体释放。
-
-这样的模式有助于减少系统分配（malloc）的次数从而提高性能，同时也有助于减少内存的碎片化。
-
-# 示例2：游戏引擎中生成帧
-
-游戏引擎以非常高的频率渲染画面（例如，30fps、60fps或更高）。每一帧的生成都涉及到大量的内存操作和计算：
-
-- 更新游戏对象状态（位置、大小、方向）
-- 更新对象可见性（哪些对象在当前视野内）
-- 构建渲染队列
-- 处理光照、碰撞、粒子效果等
-
-这些过程需要大量的动态内存分配来存储这一帧的临时数据，但因为这些数据通常只在该帧有效，一旦帧渲染完成，它们就可以丢掉了。线性分配器非常适合这种“帧级”内存管理。
+线性分配器只需要一块连续内存、总容量和当前偏移量。
 
 ```c
-void GameLoop_RenderFrame() {
-	// 每帧开始时，重置帧分配器
-	// 直接忽略上一帧时在分配中分配的所有内存，在这一帧从头开始使用，速度会非常快
-	// 注意：Reset 不会擦除旧数据，仅将偏移量重置为 0
-	LinearAllocator_Reset(Get_LinearAllocatorContext());
+#include <stddef.h>
+#include <stdlib.h>
 
-	UpdateGameObjects(...); // 更新游戏逻辑(对象状态等)
-	BuildRenderQueue(...); // 构建渲染队列
-	RenderToGPU(...);
-}
-
-int main(int argc, char* argv[]) {
-	LinearAllocatorContext _ctx;
-	LinearAllocatorContext* ctx = &_ctx;
-
-	GameEngine_Initialize({ ctx, ... }); // 初始化各种资源，游戏引擎会将分配器上下文放在全局
-
-	while (1) {
-		GameLoop_RenderFrame();
-		...
-	}
-
-	GameEngine_Free({ ctx, ... });
-	return 0;
-}
-```
-
-# 参考实现
-
-根据上面两个示例，线性分配器提供的功能很简单，我们用下面一组函数来描述：
-
-```c
-// 初始化分配器，在开始使用之前调用
-int LinearAllocator_Initialize(LinearAllocatorContext* ctx, size_t length);
-// 重置，清空分配器，用于快速重用
-int LinearAllocator_Reset(LinearAllocatorContext* ctx);
-// 释放内部内存，在使用完毕后调用
-int LinearAllocator_Free(LinearAllocatorContext* ctx);
-
-// 申请分配
-int LinearAllocator_Alloc(LinearAllocatorContext* ctx, size_t size, void** target);
-```
-
-要实现一个线性分配器，需要知道我们在哪里为它开辟了多少内存，然后维护一个已经分配走的空间的指针，分配一次，指针就向后移动一次，可以用类似下面这样的数据结构来描述。
-
-```c
-// 线性分配器上下文
 typedef struct LinearAllocatorContext {
-	unsigned char* head; // 起始地址
-	size_t length;       // 总大小
-	size_t offset;       // 当前偏移量
+    unsigned char* head; // 内存块起始地址
+    size_t length;       // 总容量（字节）
+    size_t offset;       // 已使用偏移量（字节）
 } LinearAllocatorContext;
 ```
 
-接口实现
+> `ctx` 必须先零初始化，例如 `LinearAllocatorContext ctx = {0};`。`Initialize` 通过 `head != NULL` 判断是否已初始化；未初始化时读取 `head` 属于未定义行为，`Free` 也可能释放垃圾指针。需要重新初始化时，先调用 `Free`。
+
+基于上面的结构，实现如下。
 
 ```c
-// 初始化线性分配器
-// 参数:
-//   ctx: 分配器上下文
-//   length: 需要分配的内存块大小（字节）
-// 返回值:
-//   0: 成功
-//   1: 无效的分配器上下文
-//   2: 内存分配失败
+// 初始化。返回 0 成功，1 参数错误，2 内存不足，3 已初始化。
 int LinearAllocator_Initialize(LinearAllocatorContext* ctx, size_t length)
 {
-	if (ctx == NULL)
-	{
-		return 1;
-	}
+    if (ctx == NULL || length == 0)
+        return 1;
 
-	void* head = malloc(length);
-	if (head == NULL)
-	{
-		return 2;
-	}
+    if (ctx->head != NULL)
+        return 3;
 
-	ctx->head = (unsigned char*)head;
-	ctx->length = length;
-	ctx->offset = 0;
+    ctx->head = malloc(length);
+    if (ctx->head == NULL)
+        return 2;
 
-	return 0;
+    ctx->length = length;
+    ctx->offset = 0;
+    return 0;
 }
 
-// 从分配器中申请内存
-// 参数:
-//   ctx: 分配器上下文
-//   size: 请求的内存大小（字节）
-//   target: 返回分配的内存地址
-// 返回值:
-//   0: 成功
-//   1: 无效的分配器上下文
-//   2: 无效的请求大小
-//   3: 分配器空间不足
+// 分配 size 字节。返回 0 成功，1 参数错误，2 size 为 0，3 空间不足。
+// 失败时 *target 会被置为 NULL。
 int LinearAllocator_Alloc(LinearAllocatorContext* ctx, size_t size, void** target)
 {
-	if (ctx == NULL)
-	{
-		return 1;
-	}
+    if (target == NULL)
+        return 1;
 
-	if (size <= 0)
-	{
-		return 2;
-	}
+    *target = NULL;
 
-	// 按对齐要求调整偏移量，防止对未对齐地址访问导致崩溃或性能下降
-	const size_t alignment = 8; // 可根据目标架构调整，或使用 _Alignof(max_align_t)
-	size_t aligned_offset = (ctx->offset + alignment - 1) & ~(alignment - 1);
+    if (ctx == NULL || ctx->head == NULL)
+        return 1;
 
-	if (aligned_offset + size > ctx->length)
-	{
-		return 3;
-	}
+    if (size == 0)
+        return 2;
 
-	*target = ctx->head + aligned_offset;
-	ctx->offset = aligned_offset + size; // 向后移动
+    // malloc 返回的地址已按 max_align_t 对齐，按同样大小推进 offset 即可。
+    const size_t alignment = _Alignof(max_align_t);
+    size_t offset = (ctx->offset + alignment - 1) & ~(alignment - 1);
 
-	return 0;
+    // 用减法判断剩余空间，避免加法溢出。
+    if (offset > ctx->length || size > ctx->length - offset)
+        return 3;
+
+    *target = ctx->head + offset;
+    ctx->offset = offset + size;
+    return 0;
 }
 
-// 重置分配器（释放所有已分配内存，保留内存块）
-// 参数:
-//   ctx: 分配器上下文
-// 返回值:
-//   0: 成功
-//   1: 无效的分配器上下文
+// 重置偏移量，保留底层内存以便复用。返回 0 成功，1 未初始化。
 int LinearAllocator_Reset(LinearAllocatorContext* ctx)
 {
-	if (ctx == NULL)
-	{
-		return 1;
-	}
+    if (ctx == NULL || ctx->head == NULL)
+        return 1;
 
-	// 如需清理敏感数据，应在重置前调用：
-	// memset(ctx->head, 0, ctx->offset);
-	ctx->offset = 0;
-
-	return 0;
+    ctx->offset = 0;
+    return 0;
 }
 
-// 释放分配器（释放所有已分配内存）
-// 参数:
-//   ctx: 分配器上下文
-// 返回值:
-//   0: 成功
-//   1: 无效的分配器上下文
+// 释放底层内存。返回 0 成功，1 参数错误。
 int LinearAllocator_Free(LinearAllocatorContext* ctx)
 {
-	if (ctx == NULL)
-	{
-		return 1;
-	}
+    if (ctx == NULL)
+        return 1;
 
-	free(ctx->head);
+    free(ctx->head);
 
-	ctx->head = NULL;
-	ctx->length = 0;
-	ctx->offset = 0;
-
-	return 0;
+    ctx->head = NULL;
+    ctx->length = 0;
+    ctx->offset = 0;
+    return 0;
 }
 ```
+
+> 以上代码需要 C11 的 `_Alignof` 和 `max_align_t`。`max_align_t` 的对齐值通常是 8 或 16，代码会随平台适配；SIMD 等过对齐类型需要额外的对齐参数或专用分配器。
+
+## 注意事项
+
+- 不能单独 `free`，也没有 `realloc`；对象的生命周期不能超过分配器。
+- `Reset` 和 `Free` 会使所有指针失效；`Reset` 只归零偏移量，不会清零内存，`Alloc` 返回的也是未初始化内存。
+- 分配器不是线程安全的；多线程应使用线程本地实例，或由外部加锁。
+- 分配器用尽时 `Alloc` 返回 3，调用方必须处理；固定大块预分配也可能提高峰值内存。
+- 网络发送队列、GPU 等异步消费者可能比分配器活得更久，必须等它们完成后再 `Reset`/`Free`。

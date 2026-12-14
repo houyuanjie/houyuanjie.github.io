@@ -66,20 +66,25 @@ private def parseGetExpression(obj: Expr): Expr =
 sequenceDiagram
     autonumber
     participant PE as parsePrimaryExpression
-    participant Get as parseGetExpression
+    participant Get1 as parseGetExpression<br/>(第1层)
+    participant Get2 as parseGetExpression<br/>(第2层)
     participant Call as parseCallExpression
 
-    PE->>Get: 检测到 '.', 传入 baseExpr (car)
-    Note over Get: 消费 '.' 和属性名 (engine)
-    Get->>Get: 检测到连续 '.', 递归调用自身
-    Note over Get: 消费 '.' 和属性名 (start)
-    Get->>Call: 检测到左括号 '(', 切换函数流转
-    Note over Call: 消费 '('、解析参数列表与 ')'
-    Call-->>Get: 返回组装完成的 AST 节点
-    Get-->>Get: 递归返回属性节点
-    Get-->>Call: 递归返回调用节点
-    Call-->>PE: 最终返回 AST 树根节点
+    PE->>Get1: 检测到 '.', 传入 baseExpr (car)
+    Note over Get1: 消费 '.' 和属性名 (engine)<br/>构造 Get(car, "engine")
+
+    Get1->>Get2: 检测到连续 '.', 递归调用自身
+    Note over Get2: 消费 '.' 和属性名 (start)<br/>构造 Get(Get(car, "engine"), "start")
+
+    Get2->>Call: 检测到 '(', 切换到 parseCallExpression
+    Note over Call: 消费 '(' → 解析参数 5 → 消费 ')'<br/>构造 Call(...) 节点
+
+    Call-->>Get2: 返回 Call 节点
+    Get2-->>Get1: 返回同一 Call 节点（尾调用透传）
+    Get1-->>PE: 返回该表达式的根节点 Call
 ```
+
+> **注意**：图中 `Get1`、`Get2` 表示源码语义上的递归层级；第 4 节的 `@tailrec` 会把同函数自递归优化成循环，运行时不一定真的存在两层 `parseGetExpression` 栈帧。
 
 ### 递归解析步骤说明
 
