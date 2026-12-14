@@ -6,11 +6,11 @@ tags:
   - GNU Stow
 ---
 
-我一直有一个疑惑：当我 `make install` 之后，怎么删掉这个包？
+我一直有一个疑惑：当我 `make install` 之后，如何删掉这个包？
 
 随着我对 Linux 的了解逐渐加深，我有了一个构想：如果我能记录下 `make install` 时安装到 `/usr/local` 目录下的所有文件，我就能在不需要它们时将它们一起删掉
 
-后来我学到了软链接，我想到了更好的办法：我可以在安装时设置将软件的 `--prefix` 到一个独立的目录，然后为这些文件创建到 `/usr/local` 目录的软链接。而且这似乎是一种非常符合 Unix 哲学的想法，这时我发现了 [GNU Stow](https://www.gnu.org/software/stow/)
+后来我了解到软链接，便想到了更好的办法：我可以在安装时设置将软件的 `--prefix` 到一个独立的目录，然后为这些文件创建到 `/usr/local` 目录的软链接。而且这似乎是一种非常符合 Unix 哲学的想法，这时我发现了 [GNU Stow](https://www.gnu.org/software/stow/)
 
 # 1. 安装 Stow
 
@@ -30,7 +30,7 @@ stow --help
 
 输出的帮助信息如下：
 
-```
+```text
 stow (GNU Stow) 版本 2.3.1
 
 概要:
@@ -87,7 +87,7 @@ sudo apt install build-essential libpcre3 libpcre3-dev zlib1g-dev libssl-dev
 
 接着进行配置和编译
 
-注意我们将安装目录设置为了 `/usr/local/stow/nginx-1.27.4`
+注意我们将安装目录设置为了 `/usr/local/stow/nginx-1.27.4`。
 
 ```sh
 cd nginx-1.27.4
@@ -102,7 +102,7 @@ make
 sudo make install
 ```
 
-安装完成后我们去看一下安装了哪些文件
+安装完成后我们去看一下安装了哪些文件。
 
 ```sh
 cd /usr/local/stow
@@ -142,7 +142,7 @@ nginx-1.27.4/
 
 可以看到，一个标准的 Nginx 包结构已经安装到了 `/usr/local/stow/nginx-1.27.4` 目录下
 
-接下来就到了 Stow 起作用的时候了，非常简单，我们在 `/usr/local/stow` 目录下运行这条命令
+接下来就到了 Stow 起作用的时候了，非常简单，我们在 `/usr/local/stow` 目录下运行这条命令。
 
 ```sh
 sudo stow nginx-1.27.4
@@ -158,6 +158,8 @@ nginx -v
 # nginx version: nginx/1.27.4
 ```
 
+> 提示：如果目标目录（如 `/usr/local`）中已有同名文件，`stow` 会报错并拒绝创建链接。此时可以使用 `--override` 强制覆盖，或使用 `--adopt` 将现有文件纳入 stow 管理。另外，不要对已由系统包管理器（如 `apt`）管理的文件使用 stow，以免产生冲突。
+
 启动 Nginx
 
 ```sh
@@ -168,41 +170,50 @@ curl localhost
 ```html
 <!DOCTYPE html>
 <html>
-<head>
-<title>Welcome to nginx!</title>
-<style>
-html { color-scheme: light dark; }
-body { width: 35em; margin: 0 auto;
-font-family: Tahoma, Verdana, Arial, sans-serif; }
-</style>
-</head>
-<body>
-<h1>Welcome to nginx!</h1>
-<p>If you see this page, the nginx web server is successfully installed and
-working. Further configuration is required.</p>
+  <head>
+    <title>Welcome to nginx!</title>
+    <style>
+      html {
+        color-scheme: light dark;
+      }
+      body {
+        width: 35em;
+        margin: 0 auto;
+        font-family: Tahoma, Verdana, Arial, sans-serif;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Welcome to nginx!</h1>
+    <p>
+      If you see this page, the nginx web server is successfully installed and
+      working. Further configuration is required.
+    </p>
 
-<p>For online documentation and support please refer to
-<a href="http://nginx.org/">nginx.org</a>.<br/>
-Commercial support is available at
-<a href="http://nginx.com/">nginx.com</a>.</p>
+    <p>
+      For online documentation and support please refer to
+      <a href="http://nginx.org/">nginx.org</a>.<br />
+      Commercial support is available at
+      <a href="http://nginx.com/">nginx.com</a>.
+    </p>
 
-<p><em>Thank you for using nginx.</em></p>
-</body>
+    <p><em>Thank you for using nginx.</em></p>
+  </body>
 </html>
 ```
 
 成功了！
 
-要删除 Nginx 包，只需要在 `/usr/local/stow` 目录下运行这条命令
+要删除 Nginx 包，只需要在 `/usr/local/stow` 目录下运行这条命令。
 
 ```sh
 sudo stow -D nginx-1.27.4
 ```
 
-它会自动删除之前为 Nginx 包创建的软链接，这时我们就可以愉快地 `rm -rf` 了
+它会自动删除之前为 Nginx 包创建的软链接，这时即可 `rm -rf`。
 
 ```sh
 sudo rm -rf nginx-1.27.4
 ```
 
-这样我们就实现了对软件包的完美删除
+这样我们就实现了对软件包的彻底删除。

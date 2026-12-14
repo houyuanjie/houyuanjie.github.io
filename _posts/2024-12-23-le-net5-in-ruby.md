@@ -7,9 +7,9 @@ tags:
   - Convolutional Neural Network
 ---
 
-如何在 Ruby 中实现一个 LeNet-5 卷积神经网络 (CNN) 结构，使用 MNIST 数据集在 PyTorch 上进行训练，最后将训练好的模型参数导入到我们自己的实现中？
+如何在 Ruby 中实现一个 LeNet-5 卷积神经网络（CNN）？文章将在 PyTorch 上使用 MNIST 数据集训练模型，再将训练好的参数导入到 Ruby 实现中。
 
-完整代码请查看我的 Github [houyuanjie/lenet5-in-ruby](https://github.com/houyuanjie/lenet5-in-ruby)
+完整代码请查看 [GitHub 仓库](https://github.com/houyuanjie/lenet5-in-ruby)
 
 # 1. LeNet-5
 
@@ -84,7 +84,7 @@ class LeNet5(nn.Module):
 类比 PyTorch 代码，我们先在 Ruby 中设计出顶层实现 LeNet5 类
 
 ```ruby
-# 代码有删改，完整代码请访问 Github
+# 代码有删改，完整代码请访问 GitHub
 
 require 'matrix'
 
@@ -105,23 +105,23 @@ module Nn
     def forward(input)
       input = [input] if input.is_a?(Matrix) # 1 * 28 * 28
 
-      last = @conv1.forward(input) # 6 * 24 * 24
-      last = ReLU.forward(last) # 6 * 24 * 24
-      last = @pool1.forward(last) # 6 * 12 * 12
+      last = @conv1.forward(input) # (6, 24, 24)
+      last = ReLU.forward(last)    # (6, 24, 24)
+      last = @pool1.forward(last)  # (6, 12, 12)
 
-      last = @conv2.forward(last) # 16 * 8 * 8
-      last = ReLU.forward(last) # 16 * 8 * 8
-      last = @pool2.forward(last) # 16 * 4 * 4
+      last = @conv2.forward(last)  # (16, 8, 8)
+      last = ReLU.forward(last)    # (16, 8, 8)
+      last = @pool2.forward(last)  # (16, 4, 4)
 
-      last = last.map(&:flatten).flatten # 256
+      last = last.map(&:flatten).flatten # (256)
 
-      last = @fc1.forward(last) # 120
-      last = ReLU.forward(last) # 120
+      last = @fc1.forward(last)    # (120)
+      last = ReLU.forward(last)    # (120)
 
-      last = @fc2.forward(last) # 84
-      last = ReLU.forward(last) # 84
+      last = @fc2.forward(last)    # (84)
+      last = ReLU.forward(last)    # (84)
 
-      @fc3.forward(last) # 10
+      @fc3.forward(last)           # (10)
     end
   end
 end
@@ -129,14 +129,14 @@ end
 
 # 4. Ruby 底层实现
 
-我们在顶层的 LeNet5 类中使用了我们需要的底层，现在我们需要分别实现这些底层的代码，下面我就以 `ReLU`, `Conv2d` 以及 `Linear` 为例，看看它们如何实现：
+在顶层的 LeNet5 类中使用了若干底层组件，接下来分别实现这些组件的代码，下面我就以 `ReLU`, `Conv2d` 以及 `Linear` 为例，看看它们如何实现：
 
 ## 4.1 ReLU
 
-`ReLU` 是实现起来最容易的一个层，简单来说，它就是 `x => if x.positive? then x else 0`，我们将它分为用来处理数组的 `ReLU` 类和用来处理矩阵的 `ReLU2d` 类
+`ReLU` 是最容易实现的一个层，其定义即 `x => if x.positive? then x else 0`，我们将它分为用来处理数组的 `ReLU` 类和用来处理矩阵的 `ReLU2d` 类。
 
 ```ruby
-# 代码有删改，完整代码请访问 Github
+# 代码有删改，完整代码请访问 GitHub
 
 # re_lu.rb
 module Nn
@@ -161,7 +161,7 @@ end
 
 ## 4.2 MaxPool2d
 
-`MaxPool2d` 则接受参数，它需要 2 个参数，分别是 `kernel_size` 和 `stride`。
+`MaxPool2d` 需要 2 个参数：`kernel_size` 和 `stride`。
 
 - `kernel_size` 表示池化核的大小
 - `stride` 表示移动池化核的步长
@@ -173,10 +173,10 @@ output_height = (input_height - kernel_size) / stride + 1
 output_width = (input_width - kernel_size) / stride + 1
 ```
 
-池化时移动池化核到输入矩阵的对应位置，取这个池化核套住的元素中的最大值作为输出
+池化时移动池化核到输入矩阵的对应位置，取这个池化核套住的元素中的最大值作为输出。
 
 ```ruby
-# 代码有删改，完整代码请访问 Github
+# 代码有删改，完整代码请访问 GitHub
 
 require 'matrix'
 
@@ -207,10 +207,10 @@ end
 
 ## 4.3 Linear
 
-而对于像 `Linear` `Conv2d` 这样的层，它们不仅接受像 `in_features`, `out_features` 这样的规格参数，还有能控制网络的权重 `weight` 和偏置 `bias` 参数。它们的具体实现请查看 Github 代码仓库
+`Linear` 层是全连接层，除了 `in_features`、`out_features` 等规格参数外，还包含可学习的权重 `weight` 和偏置 `bias`。以下是 `nn/linear.rb` 的核心实现：
 
 ```ruby
-# 代码有删改，完整代码请访问 Github
+require 'matrix'
 
 module Nn
   class Linear
@@ -221,27 +221,33 @@ module Nn
       @in_features = in_features
       @out_features = out_features
 
-      @weight = ...
-      @bias = ...
+      @weight = Matrix.zero(out_features, in_features)
+      @bias = Array.new(out_features) { 0 }
     end
 
     def forward(input)
-      ...
+      input_v = Vector.elements(input, false)
+      bias_v = Vector.elements(@bias, false)
+
+      output_v = @weight * input_v + bias_v
+      output_v.to_a
     end
   end
 end
 ```
 
-当我们训练模型时，我们调整的就是模型某些层中的权重 `weight` 和偏置 `bias`
+`Conv2d` 层的实现思路类似，不过它需要处理二维卷积核、padding 与 stride。完整的 `nn/conv2d.rb` 及其可选的 C 扩展（`ext/native_conv2d/`）已包含在项目仓库中，用于性能优化，此处不再赘述。
+
+当我们训练模型时，我们调整的就是模型某些层中的权重 `weight` 和偏置 `bias`。
 
 # 5. 模型导出
 
-在 PyTorch 训练好之后，我们将模型参数导出成 Ruby 脚本
+在 PyTorch 训练好之后，我们将模型参数导出成 Ruby 脚本。
 
 我们需要导出的参数有：
 
 ```python
-# 代码有删改，完整代码请访问 Github
+# 代码有删改，完整代码请访问 GitHub
 
 model = LeNet5()
 
@@ -258,17 +264,19 @@ fc3_weight = model.fc3.weight.data.cpu().numpy()
 fc3_bias = model.fc3.bias.data.cpu().numpy()
 ```
 
-需要将这些数据格式化成 Ruby 字面量，它们是多个维度的，使用 for 循环一层一层读
+需要将这些数据格式化成 Ruby 字面量，它们是多维数据，需使用嵌套循环逐层读取。
 
 ```python
-# 代码有删改，完整代码请访问 Github
+# 代码有删改，完整代码请访问 GitHub
 
 def format_array_as_ruby(array):
     length = len(array)
     ruby_str = "["
     for i in range(length):
         value = array[i]
-        ruby_str += str(float(value)) + ","
+        if i > 0:
+            ruby_str += ","
+        ruby_str += str(float(value))
     ruby_str += "]"
     return ruby_str
 
@@ -305,10 +313,10 @@ def format_conv_weights_as_ruby(conv_weights):
     return ruby_str
 ```
 
-最后写入 `model/setup.rb` 脚本中
+最后写入 `model/setup.rb` 脚本中。
 
 ```python
-# 代码有删改，完整代码请访问 Github
+# 代码有删改，完整代码请访问 GitHub
 
 setup_rb_path = "model/setup.rb"
 
@@ -342,10 +350,10 @@ with open(setup_rb_path, "w") as file:
 
 # 导入 Ruby
 
-生成 `model/setup.rb` 文件之后，我们就可以在 Ruby 中导入并开始使用了
+生成 `model/setup.rb` 文件之后，我们就可以在 Ruby 中导入并开始使用了。
 
 ```ruby
-# 代码有删改，完整代码请访问 Github
+# 代码有删改，完整代码请访问 GitHub
 
 require_relative 'model/setup'
 

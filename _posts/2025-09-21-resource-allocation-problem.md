@@ -38,7 +38,9 @@ $$
 
 ## 输入数据
 
-首先我们需要导入必要的包并定义问题的基本数据结构。这里使用 Julia 的 Dict 结构来存储匹配分数，这是一种键值对数据结构，非常适合表示资源和工作之间的对应关系。
+首先我们需要导入必要的包并定义问题的基本数据结构。这里使用 Julia 的 Dict 结构（一种键值对数据结构）来存储匹配分数，非常适合表示资源和工作之间的对应关系。
+
+> 注意：`Pkg.activate(".")` 要求当前目录下存在 `Project.toml` 文件。若尚未创建，可先运行 `Pkg.generate(".")` 初始化项目，或在 REPL 中使用 `using JuMP; using Cbc` 直接加载已安装的包。
 
 ```julia
 import Pkg
@@ -163,6 +165,8 @@ write(stdout, m, format = MOI.FileFormats.FORMAT_LP)
 现在我们可以求解这个优化问题。设置日志级别为 0 可以减少求解过程中的输出信息：
 
 ```julia
+# 注意：set_attribute 在 JuMP 较新版本中可能已更名为 set_optimizer_attribute，
+# 请根据你安装的 JuMP 版本选择对应的 API。
 set_attribute(m, "logLevel", 0)
 optimize!(m)
 result = value(x)
@@ -243,11 +247,11 @@ m = Model(Cbc.Optimizer)
 println("模型结构：")
 write(stdout, m, format = MOI.FileFormats.FORMAT_LP)
 
-# 读者可以继续添加求解代码来探索结果
-# set_attribute(m, "logLevel", 0)
-# optimize!(m)
-# result = value(x)
-# println("最优分配方案：", result)
+# 求解并输出最优分配方案
+set_attribute(m, "logLevel", 0)
+optimize!(m)
+result = value(x)
+println("最优分配方案：", result)
 ```
 
 ## 总结

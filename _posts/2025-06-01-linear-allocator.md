@@ -77,11 +77,13 @@ int main(int argc, char* argv[])
 }
 ```
 
-每一步都会依赖前面步骤产生的结果，在每一步中我们都使用同一个线性内存分配器来分配新的内存空间，当这次请求处理完成之后，我们通过直接释放这个分配器实现对内存空间的一同销毁
+每一步都会依赖前面步骤产生的结果，在每一步中我们都使用同一个线性内存分配器来分配新的内存空间，当这次请求处理完成之后，我们通过直接释放这个分配器实现对内存空间的一同销毁。
 
-在线性内存分配器内部，它会在初始化时直接请求系统（malloc）一大块内存空间用于分配，每次分配后不做垃圾回收，只是简单的向后移动，直到任务完成，进行整体释放
+> 注意：示例中的 `LineParser_Parse`、`HeaderParser_Parse`、`JSON_Parse`、`Dispatch` 等函数为伪代码，实际使用时需根据自己的业务逻辑实现相应的解析和处理函数。
 
-这样的模式有助于减少系统分配（malloc）的次数从而提高性能，同时也有助于减少内存的碎片化
+在线性内存分配器内部，它会在初始化时直接请求系统（malloc）一大块内存空间用于分配，每次分配后不做垃圾回收，只是将指针向后移动，直到任务完成，再整体释放。
+
+这样的模式有助于减少系统分配（malloc）的次数从而提高性能，同时也有助于减少内存的碎片化。
 
 # 示例2：游戏引擎中生成帧
 
@@ -92,12 +94,13 @@ int main(int argc, char* argv[])
 - 构建渲染队列
 - 处理光照、碰撞、粒子效果等
 
-这些过程需要大量的动态内存分配来存储这一帧的临时数据，但因为这些数据通常只在该帧有效，一旦帧渲染完成，它们就可以丢掉了。线性分配器非常适合这种“帧级”内存管理
+这些过程需要大量的动态内存分配来存储这一帧的临时数据，但因为这些数据通常只在该帧有效，一旦帧渲染完成，它们就可以丢掉了。线性分配器非常适合这种“帧级”内存管理。
 
 ```c
 void GameLoop_RenderFrame() {
 	// 每帧开始时，重置帧分配器
 	// 直接忽略上一帧时在分配中分配的所有内存，在这一帧从头开始使用，速度会非常快
+	// 注意：Reset 不会擦除旧数据，仅将偏移量重置为 0
 	LinearAllocator_Reset(Get_LinearAllocatorContext());
 
 	UpdateGameObjects(...); // 更新游戏逻辑(对象状态等)
@@ -123,7 +126,7 @@ int main(int argc, char* argv[]) {
 
 # 参考实现
 
-根据上面两个示例，线性分配器提供的功能其实很简单，我们用下面一组函数来描述：
+根据上面两个示例，线性分配器提供的功能很简单，我们用下面一组函数来描述：
 
 ```c
 // 初始化分配器，在开始使用之前调用
@@ -137,7 +140,7 @@ int LinearAllocator_Free(LinearAllocatorContext* ctx);
 int LinearAllocator_Alloc(LinearAllocatorContext* ctx, size_t size, void** target);
 ```
 
-要实现一个线性分配器，需要知道我们在哪里为它开辟了多少内存，然后维护一个已经分配走的空间的指针，分配一次，指针就向后移动一次，可以用类似下面这样的数据结构来描述
+要实现一个线性分配器，需要知道我们在哪里为它开辟了多少内存，然后维护一个已经分配走的空间的指针，分配一次，指针就向后移动一次，可以用类似下面这样的数据结构来描述。
 
 ```c
 // 线性分配器上下文
@@ -201,13 +204,17 @@ int LinearAllocator_Alloc(LinearAllocatorContext* ctx, size_t size, void** targe
 		return 2;
 	}
 
-	if (ctx->offset + size > ctx->length)
+	// 按对齐要求调整偏移量，防止对未对齐地址访问导致崩溃或性能下降
+	const size_t alignment = 8; // 可根据目标架构调整，或使用 _Alignof(max_align_t)
+	size_t aligned_offset = (ctx->offset + alignment - 1) & ~(alignment - 1);
+
+	if (aligned_offset + size > ctx->length)
 	{
 		return 3;
 	}
 
-	*target = ctx->head + ctx->offset;
-	ctx->offset += size; // 向后移动
+	*target = ctx->head + aligned_offset;
+	ctx->offset = aligned_offset + size; // 向后移动
 
 	return 0;
 }
@@ -225,7 +232,9 @@ int LinearAllocator_Reset(LinearAllocatorContext* ctx)
 		return 1;
 	}
 
-	ctx->offset = 0; // 重置偏移量
+	// 如需清理敏感数据，应在重置前调用：
+	// memset(ctx->head, 0, ctx->offset);
+	ctx->offset = 0;
 
 	return 0;
 }
