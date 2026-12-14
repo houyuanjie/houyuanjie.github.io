@@ -6,6 +6,7 @@ tags:
   - GNU Stow
 excerpt: "使用 GNU Stow 将软件安装到独立目录，再通过软链接统一管理。"
 description: "使用 Stow 管理 Linux 软件包"
+last_modified_at: 2026-12-14
 # 我希望在这篇文章使用比较轻松、口语化的语言风格，使用“我”、“我们”等称呼是允许的。
 ---
 
